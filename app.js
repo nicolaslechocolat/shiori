@@ -1,8 +1,8 @@
 'use strict';
 const D = window.SHIORI, T = Object.fromEntries(D.textes.map(t => [t.id, t])), G = D.grammaire;
 const NIV = ['N5', 'N4', 'N3', 'N2', 'N1'];
-const GENRES = { serie: 'Séries', document: 'Documents', documentaire: 'Documentaires', vie: 'Tranches de vie' };
-const GENRE1 = { serie: 'Série', document: 'Document', documentaire: 'Documentaire', vie: 'Tranche de vie' };
+const GENRES = { actu: 'Actus', serie: 'Séries', document: 'Documents', documentaire: 'Documentaires', vie: 'Tranches de vie' };
+const GENRE1 = { actu: 'Actu', serie: 'Série', document: 'Document', documentaire: 'Documentaire', vie: 'Tranche de vie' };
 const NATURES = { verbe: 'verbe', adj: 'adjectif en い', adjna: 'adjectif en な', nom: 'nom', nomp: 'nom propre', adv: 'adverbe', pron: 'pronom', det: 'déterminant', part: 'particule', aux: 'auxiliaire', conj: 'mot de liaison', interj: 'interjection', nombre: 'nombre', suff: 'suffixe', pref: 'préfixe', cop: 'verbe être' };
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const ech = s => String(s).replace(/« /g, '«\u00a0').replace(/ (?=[»?!:;])/g, '\u00a0').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,6 +33,7 @@ const motHtml = t => t.f ? ruby(t.f) : ech(t.s);
 const brut = ph => ph.t.map(t => t.s).join('');
 const connu = t => t.n && NIV.indexOf(t.n) <= NIV.indexOf(S.reg.niveau);
 const choix = (nom, opts, val) => `<div class="choix" role="group" data-choix="${nom}">${opts.map(([v, l]) => `<button data-v="${v}" aria-pressed="${v === val}">${l}</button>`).join('')}</div>`;
+const dateFr = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
 const statut = t => S.lu[t.id] ? '<span class="fin">Lu</span>' : S.pos[t.id]?.pct > 2 ? `<span class="fin encours">${S.pos[t.id].pct} %</span>` : `<span class="fin">${Math.max(1, Math.round(t.car / 160))} min</span>`;
 
 /* ---------- hors connexion ---------- */
@@ -63,14 +64,15 @@ const installee = navigator.standalone || matchMedia('(display-mode: standalone)
 const F = { niv: 'tous', genre: 'tous', lu: 'tous' };
 function carte(t) {
   const n = S.note[t.id];
-  return `<a class="carte ${S.lu[t.id] ? 'lu' : ''}" href="#/texte/${t.id}"><span class="jp" lang="ja">${ech(t.titre)}</span><span class="fr">${ech(t.fr)}</span><span class="bas"><span class="niv">${t.niveau}</span>${GENRE1[t.genre]}${n ? ` · ${n > 0 ? 'aimé' : 'pas aimé'}` : ''}${statut(t)}</span></a>`;
+  return `<a class="carte ${S.lu[t.id] ? 'lu' : ''}" href="#/texte/${t.id}"><span class="jp" lang="ja">${ech(t.titre)}</span><span class="fr">${ech(t.fr)}</span><span class="bas"><span class="niv">${t.niveau}</span>${t.date ? dateFr(t.date) : GENRE1[t.genre]}${n ? ` · ${n > 0 ? 'aimé' : 'pas aimé'}` : ''}${statut(t)}</span></a>`;
 }
 function bibliotheque() {
   const der = S.dernier && T[S.dernier] && !S.lu[S.dernier] ? T[S.dernier] : null;
   const passe = t => (F.niv === 'tous' || t.niveau === F.niv) && (F.genre === 'tous' || t.genre === F.genre) && (F.lu === 'tous' || !S.lu[t.id]);
   const L = D.textes.filter(passe), niveaux = NIV.filter(n => D.textes.some(t => t.niveau === n));
   const series = Object.entries(D.series).map(([id, s]) => [s, L.filter(t => t.serie === id).sort((a, b) => a.ep - b.ep)]).filter(x => x[1].length);
-  const autres = L.filter(t => !t.serie).sort((a, b) => !!S.lu[a.id] - !!S.lu[b.id] || (b.ajout > a.ajout ? 1 : b.ajout < a.ajout ? -1 : 0));
+  const actus = L.filter(t => t.genre === 'actu').sort((a, b) => !!S.lu[a.id] - !!S.lu[b.id] || b.date.localeCompare(a.date));
+  const autres = L.filter(t => !t.serie && t.genre !== 'actu').sort((a, b) => !!S.lu[a.id] - !!S.lu[b.id] || (b.ajout > a.ajout ? 1 : b.ajout < a.ajout ? -1 : 0));
   // on alterne les genres pour varier
   const par = {}; autres.forEach(t => (par[t.genre] ??= []).push(t)); const melange = [];
   while (Object.values(par).some(x => x.length)) Object.values(par).forEach(x => x.length && melange.push(x.shift()));
@@ -79,8 +81,10 @@ function bibliotheque() {
     ${installee ? '' : '<p class="conseil"><b>Pour lire sans connexion&nbsp;:</b> dans Safari, touche Partager (le carré avec une flèche), «&nbsp;En voir plus&nbsp;», puis «&nbsp;Sur l’écran d’accueil&nbsp;». Ouvre ensuite Shiori depuis sa nouvelle icône, une première fois avec du réseau.</p>'}
     ${der ? `<a class="reprendre" href="#/texte/${der.id}"><span class="petit">Reprendre${S.pos[der.id]?.pct > 2 ? ` à ${S.pos[der.id].pct} %` : ''}</span><span class="jp" lang="ja">${ech(der.titre)}</span><span class="petit">${ech(der.fr)}</span></a>` : ''}
     <div class="filtres">${choix('niv', [['tous', 'Tous niveaux'], ...niveaux.map(n => [n, n])], F.niv)}${choix('genre', [['tous', 'Tout'], ...Object.entries(GENRES)], F.genre)}${choix('lu', [['tous', 'Tous'], ['non', 'Non lus']], F.lu)}</div>
+    ${actus.length ? `<h2 class="premier">Actus</h2><p class="petit" style="margin:-8px 0 14px">Des faits réels, vérifiés dans les sources citées à la fin de chaque texte.</p><div class="grille">${actus.map(carte).join('')}</div>` : ''}
+    ${melange.length ? `<h2>Découvertes et vie quotidienne</h2><div class="grille">${melange.map(carte).join('')}</div>` : ''}
+    ${series.length ? '<h2>Histoires à suivre</h2>' : ''}
     <div class="series">${series.map(([s, ts]) => `<section class="serie"><span class="jp" lang="ja">${ech(s.titre)}</span><p><b>${ech(s.fr)}.</b> ${ech(s.desc)} <span class="niv">${ts[0].niveau}</span></p><div class="episodes">${ts.map(t => `<a href="#/texte/${t.id}"><span class="num">${t.ep}</span><div><span class="jp" lang="ja">${ech(t.titre)}</span><span class="fr">${ech(t.fr)}</span></div>${statut(t).replace('class="fin', 'class="fin')}</a>`).join('')}</div></section>`).join('')}</div>
-    ${melange.length ? `<h2>${series.length ? 'À lire d’une traite' : 'Textes'}</h2><div class="grille">${melange.map(carte).join('')}</div>` : ''}
     ${L.length ? '' : '<p class="vide">Aucun texte avec ces filtres.</p>'}</div>`;
   vue.onclick = e => { const b = e.target.closest('[data-choix] button'); if (b) { F[b.parentNode.dataset.choix] = b.dataset.v; const y = scrollY; bibliotheque(); scrollTo(0, y); } };
   verifieHors();
@@ -106,9 +110,9 @@ function lecteur(id) {
   const suite = t.serie && D.textes.find(x => x.serie === t.serie && x.ep === t.ep + 1);
   vue.innerHTML = `<header class="barre"><button id="retour" aria-label="Retour à la bibliothèque">‹ <span class="long">Bibliothèque</span></button><span class="pousse"></span>
       <button id="fur"></button><button id="pur" aria-pressed="${S.reg.pur}">Lecture pure</button><button id="moins" aria-label="Texte plus petit">A−</button><button id="plus" aria-label="Texte plus grand">A+</button></header>
-    <article class="texte jp" lang="ja"><h1>${t.tf.map(motHtml).join('')}</h1><p class="tfr petit" lang="fr" style="font-family:-apple-system,system-ui">${ech(t.fr)}${t.ep ? ` · épisode ${t.ep}` : ''} · ${t.niveau}</p>${t.intro ? `<p class="intro" lang="fr" style="font-family:-apple-system,system-ui">${ech(t.intro)}</p>` : ''}
+    <article class="texte jp" lang="ja"><h1>${t.tf.map(motHtml).join('')}</h1><p class="tfr petit" lang="fr" style="font-family:-apple-system,system-ui">${ech(t.fr)}${t.ep ? ` · épisode ${t.ep}` : ''} · ${t.niveau}${t.date ? ` · ${dateFr(t.date)}` : ''}</p>${t.intro ? `<p class="intro" lang="fr" style="font-family:-apple-system,system-ui">${ech(t.intro)}</p>` : ''}
       <div class="corps">${corps}</div>
-      <footer class="finale" lang="fr" style="font-family:-apple-system,system-ui"><p>Tu as aimé ce texte ?</p><div class="rang"><button class="btn" data-note="1">J’aime</button><button class="btn" data-note="-1">J’aime pas</button></div>
+      <footer class="finale" lang="fr" style="font-family:-apple-system,system-ui">${t.src ? `<div class="sources"><b>Sources</b>${t.src.map(([n, u]) => `<a href="${ech(u)}" target="_blank" rel="noopener">${ech(n)}</a>`).join('')}<span>Texte réécrit pour Shiori à ton niveau, pas une copie des articles.</span></div>` : ''}<p>Tu as aimé ce texte ?</p><div class="rang"><button class="btn" data-note="1">J’aime</button><button class="btn" data-note="-1">J’aime pas</button></div>
       <div class="rang"><button class="btn" id="lu"></button>${suite ? `<a class="btn fort" id="suite" href="#/texte/${suite.id}">Épisode suivant</a>` : ''}</div></footer></article>
     <div class="avance"></div><aside class="panneau bas ferme" aria-live="polite"></aside>`;
   L.art = $('.texte'); L.pan = $('.panneau'); L.barre = $('.barre'); L.y = 0;
