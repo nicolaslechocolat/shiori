@@ -1,5 +1,5 @@
 /* Hors connexion : tout est téléchargé d'un bloc. Si un seul fichier manque, l'ancienne version reste en place. */
-const VERSION = 'f517eb8451';
+const VERSION = '5784973335';
 const FICHIERS = ["./", "app.js", "donnees.js", "icone-180.png", "icone-192.png", "icone-512.png", "index.html", "manifest.webmanifest", "style.css"];
 const CACHE = 'shiori-' + VERSION;
 self.addEventListener('install', e => e.waitUntil((async () => {
