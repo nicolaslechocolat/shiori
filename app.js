@@ -13,7 +13,7 @@ const aCote = matchMedia('(orientation:landscape) and (min-width:800px)'); // ai
 const DEFAUT = { reg: { niveau: 'N4', fur: 'tous', pur: false, taille: Math.min(screen.width, screen.height) >= 1000 ? 28 : Math.min(screen.width, screen.height) >= 700 ? 24 : 20, police: 'mincho', theme: 'auto' }, pos: {}, lu: {}, note: {}, mots: [], dernier: null };
 let S = charge();
 function charge() {
-  try { const x = JSON.parse(localStorage.getItem('shiori') || '{}'); return { ...DEFAUT, ...x, reg: { ...DEFAUT.reg, ...(x.reg || {}) } }; }
+  try { const x = JSON.parse(localStorage.getItem('shiori') || '{}'); return { ...structuredClone(DEFAUT), ...x, reg: { ...DEFAUT.reg, ...(x.reg || {}) } }; }
   catch { return structuredClone(DEFAUT); }
 }
 function garde() { try { localStorage.setItem('shiori', JSON.stringify(S)); } catch { annonce('Impossible d’enregistrer : espace plein.'); } }
@@ -84,7 +84,7 @@ function bibliotheque() {
     ${actus.length ? `<h2 class="premier">Actus</h2><p class="petit" style="margin:-8px 0 14px">Des faits réels, vérifiés dans les sources citées à la fin de chaque texte.</p><div class="grille">${actus.map(carte).join('')}</div>` : ''}
     ${melange.length ? `<h2>Découvertes et vie quotidienne</h2><div class="grille">${melange.map(carte).join('')}</div>` : ''}
     ${series.length ? '<h2>Histoires à suivre</h2>' : ''}
-    <div class="series">${series.map(([s, ts]) => `<section class="serie"><span class="jp" lang="ja">${ech(s.titre)}</span><p><b>${ech(s.fr)}.</b> ${ech(s.desc)} <span class="niv">${ts[0].niveau}</span></p><div class="episodes">${ts.map(t => `<a href="#/texte/${t.id}"><span class="num">${t.ep}</span><div><span class="jp" lang="ja">${ech(t.titre)}</span><span class="fr">${ech(t.fr)}</span></div>${statut(t).replace('class="fin', 'class="fin')}</a>`).join('')}</div></section>`).join('')}</div>
+    <div class="series">${series.map(([s, ts]) => `<section class="serie"><span class="jp" lang="ja">${ech(s.titre)}</span><p><b>${ech(s.fr)}.</b> ${ech(s.desc)} <span class="niv">${ts[0].niveau}</span></p><div class="episodes">${ts.map(t => `<a href="#/texte/${t.id}"><span class="num">${t.ep}</span><div><span class="jp" lang="ja">${ech(t.titre)}</span><span class="fr">${ech(t.fr)}</span></div>${statut(t)}</a>`).join('')}</div></section>`).join('')}</div>
     ${L.length ? '' : '<p class="vide">Aucun texte avec ces filtres.</p>'}</div>`;
   vue.onclick = e => { const b = e.target.closest('[data-choix] button'); if (b) { F[b.parentNode.dataset.choix] = b.dataset.v; const y = scrollY; bibliotheque(); scrollTo(0, y); } };
   verifieHors();
@@ -176,7 +176,7 @@ function gestes() {
     else if (b.dataset.g) { L.pan.innerHTML = X + `<button class="retour">‹ Retour</button>` + fiche(b.dataset.g, L.t.id); L.pan.scrollTop = 0; }
     else if (b.classList.contains('retour')) L.refaire();
     else if (b.id === 'sauve') { basculeMot(); L.refaire(); }
-    else if (b.id === 'traduire') { const p = document.createElement('p'); p.className = 'trad'; p.textContent = L.ph[L.iph].fr; b.replaceWith(p); p.scrollIntoView({ block: 'nearest' }); }
+    else if (b.id === 'traduire') { const p = document.createElement('p'); p.className = 'trad'; p.innerHTML = ech(L.ph[L.iph].fr); b.replaceWith(p); p.scrollIntoView({ block: 'nearest' }); }
   };
   // glisser pour fermer (panneau bas ou haut)
   let py = null;
